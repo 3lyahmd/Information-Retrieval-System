@@ -127,6 +127,10 @@ cache_file = os.path.join(
     "cache_signature.txt"
 )
 
+terminal_log_file = os.path.join(
+    output_path,
+    "terminal_results.txt"
+)
 
 # ==================================================
 # 7. CHECK CACHE
@@ -135,6 +139,9 @@ cache_file = os.path.join(
 def cache_is_valid():
 
     if not os.path.exists(cache_file):
+        return False
+    
+    if not os.path.exists(terminal_log_file):
         return False
 
     for filename in required_outputs:
@@ -158,33 +165,19 @@ def cache_is_valid():
     current_signature = calculate_signature()
 
     return saved_signature == current_signature
-
-
 # ==================================================
-# 8. DISPLAY SAVED RESULTS
+# 8. DISPLAY SAVED TERMINAL RESULTS
 # ==================================================
 
 def display_saved_results():
 
-    for filename in required_outputs:
+    with open(
+        terminal_log_file,
+        "r",
+        encoding="utf-8"
+    ) as file:
 
-        file_path = os.path.join(output_path, filename)
-
-        print("\n" + "=" * 70)
-        print(f"FILE: {filename}")
-        print("=" * 70)
-
-        with open(
-            file_path,
-            "r",
-            encoding="utf-8-sig",
-            newline=""
-        ) as file:
-
-            reader = csv.reader(file)
-
-            for row in reader:
-                print(" | ".join(row))
+        print(file.read(), end="")
 
 
 # ==================================================
@@ -387,6 +380,8 @@ else:
     print("\nCACHE NOT FOUND OR PROJECT CHANGED.")
     print("Running all project tasks...\n", flush=True)
 
+    terminal_output = []
+
     for index, script in enumerate(scripts, start=1):
 
         script_path = os.path.join(
@@ -394,9 +389,14 @@ else:
             script
         )
 
-        print(f"\n{'=' * 60}")
-        print(f"STEP {index}: Running {script}")
-        print("=" * 60, flush=True)
+        step_header = (
+            f"\n{'=' * 60}\n"
+            f"STEP {index}: Running {script}\n"
+            f"{'=' * 60}"
+        )
+
+        print(step_header, flush=True)
+        terminal_output.append(step_header)
 
         result = subprocess.run(
             [sys.executable, "-u", script_path],
@@ -417,7 +417,6 @@ else:
             "To adjust logging level use sc.setLogLevel"
         ]
 
-        # Display script output
         for line in result.stdout.splitlines():
 
             if not any(
@@ -426,8 +425,8 @@ else:
             ):
 
                 print(line)
+                terminal_output.append(line)
 
-        # Stop if script fails
         if result.returncode != 0:
 
             print(f"\nERROR: {script} failed!")
@@ -435,7 +434,10 @@ else:
 
             sys.exit(result.returncode)
 
-        print(f"\nFinished: {script}", flush=True)
+        finished_message = f"\nFinished: {script}"
+
+        print(finished_message, flush=True)
+        terminal_output.append(finished_message)
 
     # Verify CSV files
     missing_outputs = []
@@ -465,6 +467,15 @@ else:
 
         sys.exit(1)
 
+    # Save original Terminal formatting
+    with open(
+        terminal_log_file,
+        "w",
+        encoding="utf-8"
+    ) as file:
+
+        file.write("\n".join(terminal_output))
+
     # Save cache signature
     current_signature = calculate_signature()
 
@@ -477,8 +488,8 @@ else:
         file.write(current_signature)
 
     print("\nAll CSV files were generated successfully.")
+    print("Terminal results saved.")
     print("Cache signature saved.")
-
 
 # ==================================================
 # 12. CREATE EXCEL WORKBOOK
