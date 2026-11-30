@@ -1,9 +1,6 @@
-
 import os
 import sys
 import csv
-
-# Add project directory to Python path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from logic.functions import (
@@ -12,22 +9,17 @@ from logic.functions import (
     read_documents
 )
 
-
 # Paths
 BASE_DIR, dataset_path, output_path = get_paths()
-
 
 # Create Spark Session
 spark = create_spark_session("IR Project - Phrase Queries")
 
-
 # Read Documents
 documents = read_documents(dataset_path)
 
-
 # Build Positional Index
 documents_rdd = spark.sparkContext.parallelize(documents)
-
 
 def get_positions(document):
 
@@ -39,13 +31,11 @@ def get_positions(document):
         for position, word in enumerate(words, start=1)
     ]
 
-
 positional_rdd = documents_rdd.flatMap(get_positions)
 
 index_rdd = positional_rdd.groupByKey().mapValues(list)
 
 index_data = index_rdd.collect()
-
 
 # Convert to Dictionary
 positional_index = {}
@@ -60,7 +50,6 @@ for word, postings in index_data:
             positional_index[word][doc_id] = []
 
         positional_index[word][doc_id].append(position)
-
 
 # Phrase Search Function
 def phrase_search(phrase):
@@ -105,8 +94,6 @@ def phrase_search(phrase):
             results[doc_id] = matching_positions
 
     return results
-
-
 # Testing
 queries = [
     "machine learning",
@@ -135,8 +122,6 @@ for query in queries:
             doc_id,
             " ".join(map(str, positions))
         ])
-
-
 # Saving to CSV
 csv_file = os.path.join(output_path, "phrase_queries.csv")
 
@@ -147,7 +132,6 @@ with open(csv_file, "w", newline="", encoding="utf-8-sig") as file:
     writer.writerow(["Phrase", "Document", "Positions"])
 
     writer.writerows(all_results)
-
 
 print(f"\nPhrase Query Results saved to: {csv_file}")
 

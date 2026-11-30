@@ -1,10 +1,8 @@
-
 import os
 import sys
 import csv
 import math
 
-# Add project directory to Python path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from logic.functions import (
@@ -13,18 +11,14 @@ from logic.functions import (
     read_documents
 )
 
-
 # Paths
 BASE_DIR, dataset_path, output_path = get_paths()
-
 
 # Create Spark Session
 spark = create_spark_session("IR Project - TF-IDF")
 
-
 # Read Documents
 documents = read_documents(dataset_path)
-
 
 # TF
 documents_rdd = spark.sparkContext.parallelize(documents)
@@ -41,12 +35,10 @@ def calculate_tf(document):
 tf_rdd = documents_rdd.flatMap(calculate_tf) \
     .reduceByKey(lambda a, b: a + b)
 
-
 # DF
 df_rdd = tf_rdd.map(
     lambda item: (item[0][0], 1)
 ).reduceByKey(lambda a, b: a + b)
-
 
 # IDF
 N = len(documents)
@@ -59,7 +51,6 @@ idf_dict = dict(
         )
     ).collect()
 )
-
 
 # TF-IDF
 tf_results = tf_rdd.collect()
@@ -76,7 +67,6 @@ for (word, doc_id), tf in tf_results:
 
     tfidf_matrix[doc_id][word] = tfidf
 
-
 # Print TF-IDF
 print("\n========== TF-IDF MATRIX ==========\n")
 
@@ -86,7 +76,6 @@ for doc_id in sorted(tfidf_matrix, key=lambda x: int(x[1:])):
 
     for word in sorted(tfidf_matrix[doc_id]):
         print(f"  {word}: {tfidf_matrix[doc_id][word]:.4f}")
-
 
 # Save TF-IDF to CSV
 tfidf_file = os.path.join(output_path, "tfidf.csv")
@@ -105,7 +94,6 @@ with open(tfidf_file, "w", newline="", encoding="utf-8-sig") as file:
                 f"{tfidf_matrix[doc_id][word]:.6f}"
             ])
 
-
 # Calculate Vector Lengths
 vector_lengths = {}
 
@@ -115,12 +103,10 @@ for doc_id, weights in tfidf_matrix.items():
         sum(value ** 2 for value in weights.values())
     )
 
-
 print("\n========== VECTOR LENGTHS ==========\n")
 
 for doc_id in sorted(vector_lengths, key=lambda x: int(x[1:])):
     print(f"{doc_id}: {vector_lengths[doc_id]:.4f}")
-
 
 # Normalization
 normalized_tfidf = {}
@@ -134,7 +120,6 @@ for doc_id, weights in tfidf_matrix.items():
         for word, value in weights.items()
     }
 
-
 print("\n========== NORMALIZED TF-IDF ==========\n")
 
 for doc_id in sorted(normalized_tfidf, key=lambda x: int(x[1:])):
@@ -143,7 +128,6 @@ for doc_id in sorted(normalized_tfidf, key=lambda x: int(x[1:])):
 
     for word in sorted(normalized_tfidf[doc_id]):
         print(f"  {word}: {normalized_tfidf[doc_id][word]:.4f}")
-
 
 # Save Normalized TF-IDF to CSV
 normalized_file = os.path.join(output_path, "normalized_tfidf.csv")

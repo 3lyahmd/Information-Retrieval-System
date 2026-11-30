@@ -1,30 +1,18 @@
-
 import os
 import sys
 import csv
 import math
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
 from logic.functions import (
     get_paths,
     create_spark_session,
     read_documents
 )
-
-
-# Paths
 BASE_DIR, dataset_path, output_path = get_paths()
 
-
-# Building Spark Session
 spark = create_spark_session("IR Project - Similarity")
 
-
-# Reading Documents
 documents = read_documents(dataset_path)
-
-
 # TF
 documents_rdd = spark.sparkContext.parallelize(documents)
 
@@ -34,41 +22,29 @@ tf_rdd = documents_rdd.flatMap(
         for word in doc[1].split()
     ]
 ).reduceByKey(lambda a, b: a + b)
-
-
 # DF
 df_rdd = tf_rdd.map(
     lambda item: (item[0][0], 1)
 ).reduceByKey(lambda a, b: a + b)
-
 N = len(documents)
-
 df_dict = dict(df_rdd.collect())
-
 idf_dict = {
     word: math.log10(N / df)
     for word, df in df_dict.items()
 }
-
-
 # TF-IDF Matrix
 tfidf_data = tf_rdd.collect()
-
 tfidf_matrix = {}
 
 for (word, doc_id), tf in tfidf_data:
-
     weighted_tf = 1 + math.log10(tf)
     idf = idf_dict[word]
-
     score = weighted_tf * idf
 
     if doc_id not in tfidf_matrix:
         tfidf_matrix[doc_id] = {}
 
     tfidf_matrix[doc_id][word] = score
-
-
 # Normalization
 normalized_matrix = {}
 
@@ -85,8 +61,6 @@ for doc_id, vector in tfidf_matrix.items():
             word: value / length
             for word, value in vector.items()
         }
-
-
 # Cosine Similarity
 def calculate_similarity(query):
 
@@ -132,8 +106,6 @@ def calculate_similarity(query):
     scores.sort(key=lambda x: x[1], reverse=True)
 
     return scores
-
-
 # Testing
 queries = [
     "machine learning",
@@ -157,8 +129,6 @@ for query in queries:
             doc_id,
             round(score, 6)
         ])
-
-
 # CSV
 csv_file = os.path.join(output_path, "similarity.csv")
 
@@ -173,9 +143,5 @@ with open(csv_file, "w", newline="", encoding="utf-8-sig") as file:
     ])
 
     writer.writerows(all_results)
-
-
 print(f"\nSimilarity Results saved to: {csv_file}")
-
-
 spark.stop()
