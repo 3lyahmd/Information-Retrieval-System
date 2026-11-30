@@ -1,6 +1,14 @@
 ﻿Document,Term,Normalized TF-IDF
 d1,learning,0.707107
 d1,machine,0.707107
+d10,applications,0.554607
+d10,data,0.085910
+d10,improve,0.554607
+d10,learning,0.217211
+d10,machine,0.217211
+d10,models,0.289992
+d10,research,0.387654
+d10,systems,0.220700
 d2,data,0.104311
 d2,improves,0.673399
 d2,learning,0.202713
@@ -48,11 +56,3 @@ d9,data,0.103043
 d9,storage,0.464964
 d9,supports,0.464964
 d9,systems,0.264715
-d10,applications,0.554607
-d10,data,0.085910
-d10,improve,0.554607
-d10,learning,0.217211
-d10,machine,0.217211
-d10,models,0.289992
-d10,research,0.387654
-d10,systems,0.220700

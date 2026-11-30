@@ -111,7 +111,7 @@ for query in queries:
     if not results:
         print("No matching documents found.")
 
-    for doc_id in sorted(results, key=lambda x: int(x[1:])):
+    for doc_id in sorted(results, key=lambda x: x.casefold()):
 
         positions = sorted(results[doc_id])
 

@@ -1,3 +1,4 @@
+
 import os
 import sys
 import csv
@@ -7,12 +8,20 @@ import subprocess
 from logic.functions import get_paths
 
 
-# Paths
+# ==================================================
+# 1. PROJECT PATHS
+# ==================================================
+
 project_path, dataset_path, output_path = get_paths()
 
-# Dataset Path Input
+os.makedirs(output_path, exist_ok=True)
 
 default_dataset_path = os.path.join(project_path, "data set")
+
+
+# ==================================================
+# 2. DATASET PATH INPUT
+# ==================================================
 
 print("\n========== DATASET LOCATION ==========")
 print("Default Path:", default_dataset_path)
@@ -34,7 +43,11 @@ os.environ["IR_DATASET_PATH"] = dataset_path
 
 print("\nSelected Dataset:", dataset_path)
 
-# Scripts
+
+# ==================================================
+# 3. PROJECT SCRIPTS
+# ==================================================
+
 scripts = [
     "logic/documents.py",
     "logic/positional_index.py",
@@ -46,7 +59,10 @@ scripts = [
 ]
 
 
-# CSV Files
+# ==================================================
+# 4. REQUIRED CSV OUTPUTS
+# ==================================================
+
 required_outputs = [
     "documents.csv",
     "positional_index.csv",
@@ -60,7 +76,10 @@ required_outputs = [
 ]
 
 
-# Calculate Signature
+# ==================================================
+# 5. CALCULATE CACHE SIGNATURE
+# ==================================================
+
 def calculate_signature():
 
     signature = hashlib.sha256()
@@ -70,7 +89,7 @@ def calculate_signature():
     # Dataset files
     for filename in os.listdir(dataset_path):
 
-        if filename.endswith(".txt"):
+        if filename.lower().endswith(".txt"):
 
             files_to_check.append(
                 os.path.join(dataset_path, filename)
@@ -87,10 +106,11 @@ def calculate_signature():
 
     for file_path in files_to_check:
 
-        relative_path = os.path.abspath(file_path)
-        
+        absolute_path = os.path.abspath(file_path)
 
-        signature.update(relative_path.encode("utf-8"))
+        signature.update(
+            absolute_path.encode("utf-8")
+        )
 
         with open(file_path, "rb") as file:
             signature.update(file.read())
@@ -98,13 +118,20 @@ def calculate_signature():
     return signature.hexdigest()
 
 
-# Cache File
+# ==================================================
+# 6. CACHE FILE
+# ==================================================
+
 cache_file = os.path.join(
-    output_path, "cache_signature.txt"
+    output_path,
+    "cache_signature.txt"
 )
 
 
-# Check Cache
+# ==================================================
+# 7. CHECK CACHE
+# ==================================================
+
 def cache_is_valid():
 
     if not os.path.exists(cache_file):
@@ -120,7 +147,12 @@ def cache_is_valid():
         if os.path.getsize(file_path) == 0:
             return False
 
-    with open(cache_file, "r", encoding="utf-8") as file:
+    with open(
+        cache_file,
+        "r",
+        encoding="utf-8"
+    ) as file:
+
         saved_signature = file.read().strip()
 
     current_signature = calculate_signature()
@@ -128,7 +160,10 @@ def cache_is_valid():
     return saved_signature == current_signature
 
 
-# Display CSV
+# ==================================================
+# 8. DISPLAY SAVED RESULTS
+# ==================================================
+
 def display_saved_results():
 
     for filename in required_outputs:
@@ -152,10 +187,14 @@ def display_saved_results():
                 print(" | ".join(row))
 
 
-# Create Excel Workbook
+# ==================================================
+# 9. CREATE EXCEL WORKBOOK
+# ==================================================
+
 def combine_all_results():
 
     from openpyxl import Workbook
+
     from openpyxl.styles import (
         Font,
         PatternFill,
@@ -163,10 +202,12 @@ def combine_all_results():
         Border,
         Side
     )
+
     from openpyxl.utils import get_column_letter
 
     combined_file = os.path.join(
-        output_path, "all_results.xlsx"
+        output_path,
+        "all_results.xlsx"
     )
 
     workbook = Workbook()
@@ -175,19 +216,7 @@ def combine_all_results():
     default_sheet = workbook.active
     workbook.remove(default_sheet)
 
-    sheet_names = {
-    "documents.csv": "Documents",
-    "positional_index.csv": "Positional Index",
-    "term_statistics.csv": "Term Statistics",
-    "term_statistics_summary.csv": "Statistics Summary",
-    "tfidf.csv": "TF-IDF",
-    "normalized_tfidf.csv": "Normalized TF-IDF",
-    "phrase_queries.csv": "Phrase Queries",
-    "similarity.csv": "Similarity",
-    "boolean_queries.csv": "Boolean Queries"
-}
-
-    # Header Formatting
+    # Excel formatting
     header_fill = PatternFill(
         fill_type="solid",
         fgColor="1F4E78"
@@ -195,23 +224,62 @@ def combine_all_results():
 
     header_font = Font(
         bold=True,
-        color="FFFFFF",
-        size=11
+        color="FFFFFF"
+    )
+
+    thin_side = Side(
+        style="thin",
+        color="D9E1F2"
     )
 
     thin_border = Border(
-        bottom=Side(
-            style="thin",
-            color="D9E2F3"
-        )
+        left=thin_side,
+        right=thin_side,
+        top=thin_side,
+        bottom=thin_side
     )
 
-    # Create Sheets
+    # CSV to Excel sheet names
+    sheet_names = {
+        "documents.csv": "Documents",
+        "positional_index.csv": "Positional Index",
+        "term_statistics.csv": "Term Statistics",
+        "term_statistics_summary.csv": "Statistics Summary",
+        "tfidf.csv": "TF-IDF",
+        "normalized_tfidf.csv": "Normalized TF-IDF",
+        "phrase_queries.csv": "Phrase Queries",
+        "similarity.csv": "Similarity",
+        "boolean_queries.csv": "Boolean Queries"
+    }
+
+    # Add interactive query results if available
+    query_processing_file = os.path.join(
+        output_path,
+        "query_processing.csv"
+    )
+
+    if (
+        os.path.exists(query_processing_file)
+        and os.path.getsize(query_processing_file) > 0
+    ):
+
+        sheet_names["query_processing.csv"] = "Query Processing"
+
+    # Create Excel sheets
     for filename, sheet_name in sheet_names.items():
 
-        file_path = os.path.join(output_path, filename)
+        file_path = os.path.join(
+            output_path,
+            filename
+        )
 
-        sheet = workbook.create_sheet(title=sheet_name)
+        if not os.path.exists(file_path):
+            print(f"\nWARNING: {filename} not found. Skipping.")
+            continue
+
+        sheet = workbook.create_sheet(
+            title=sheet_name
+        )
 
         with open(
             file_path,
@@ -246,13 +314,13 @@ def combine_all_results():
 
                         cell.border = thin_border
 
-        # Freeze Header
+        # Freeze header
         sheet.freeze_panes = "A2"
 
-        # Add Filters
+        # Add filters
         sheet.auto_filter.ref = sheet.dimensions
 
-        # Adjust Column Widths
+        # Adjust column widths
         for column in sheet.columns:
 
             max_length = 0
@@ -277,7 +345,7 @@ def combine_all_results():
 
         sheet.row_dimensions[1].height = 25
 
-    # Save Workbook
+    # Save workbook
     workbook.save(combined_file)
 
     print("\n" + "=" * 60)
@@ -285,16 +353,27 @@ def combine_all_results():
     print("=" * 60)
 
     print(f"File: {combined_file}")
-    print(f"Total Sheets: {len(sheet_names)}")
+    print(f"Total Sheets: {len(workbook.sheetnames)}")
+
+    print("\nSheets:")
+
+    for index, name in enumerate(workbook.sheetnames, start=1):
+        print(f"{index}. {name}")
 
 
-# Header
+# ==================================================
+# 10. PROJECT HEADER
+# ==================================================
+
 print("\n" + "=" * 60)
 print("       INFORMATION RETRIEVAL PROJECT")
 print("=" * 60, flush=True)
 
 
-# Use Cache or Run Spark
+# ==================================================
+# 11. USE CACHE OR RUN SPARK
+# ==================================================
+
 if cache_is_valid():
 
     print("\nCACHE FOUND!")
@@ -310,7 +389,10 @@ else:
 
     for index, script in enumerate(scripts, start=1):
 
-        script_path = os.path.join(project_path, script)
+        script_path = os.path.join(
+            project_path,
+            script
+        )
 
         print(f"\n{'=' * 60}")
         print(f"STEP {index}: Running {script}")
@@ -335,15 +417,17 @@ else:
             "To adjust logging level use sc.setLogLevel"
         ]
 
-        # Display Script Output
+        # Display script output
         for line in result.stdout.splitlines():
 
             if not any(
-                msg in line for msg in unwanted_messages
+                message in line
+                for message in unwanted_messages
             ):
+
                 print(line)
 
-        # Stop if Script Fails
+        # Stop if script fails
         if result.returncode != 0:
 
             print(f"\nERROR: {script} failed!")
@@ -353,18 +437,21 @@ else:
 
         print(f"\nFinished: {script}", flush=True)
 
-
-    # Verify CSV Files
+    # Verify CSV files
     missing_outputs = []
 
     for filename in required_outputs:
 
-        file_path = os.path.join(output_path, filename)
+        file_path = os.path.join(
+            output_path,
+            filename
+        )
 
         if (
             not os.path.exists(file_path)
             or os.path.getsize(file_path) == 0
         ):
+
             missing_outputs.append(filename)
 
     if missing_outputs:
@@ -378,19 +465,31 @@ else:
 
         sys.exit(1)
 
-
-    # Save Cache Signature
+    # Save cache signature
     current_signature = calculate_signature()
 
-    with open(cache_file, "w", encoding="utf-8") as file:
+    with open(
+        cache_file,
+        "w",
+        encoding="utf-8"
+    ) as file:
+
         file.write(current_signature)
 
     print("\nAll CSV files were generated successfully.")
     print("Cache signature saved.")
 
 
-# Create Excel Workbook
+# ==================================================
+# 12. CREATE EXCEL WORKBOOK
+# ==================================================
+
 combine_all_results()
+
+
+# ==================================================
+# 13. PROJECT COMPLETED
+# ==================================================
 
 print("\n" + "=" * 60)
 print("       PROJECT COMPLETED SUCCESSFULLY")

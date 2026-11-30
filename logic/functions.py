@@ -50,16 +50,17 @@ def read_documents(dataset_path):
 
     documents = []
 
-    for filename in os.listdir(dataset_path):
+    for filename in sorted(os.listdir(dataset_path), key=str.casefold):
 
-        if filename.endswith(".txt"):
+        if filename.lower().endswith(".txt"):
 
             file_path = os.path.join(dataset_path, filename)
 
             with open(file_path, "r", encoding="utf-8") as file:
                 content = file.read().lower()
 
-            doc_id = filename.replace(".txt", "")
+            doc_id = os.path.splitext(filename)[0]
+
             documents.append((doc_id, content))
 
     return documents

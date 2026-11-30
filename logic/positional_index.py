@@ -49,9 +49,12 @@ for word in positional_index:
     positional_index[word] = dict(
         sorted(
             positional_index[word].items(),
-            key=lambda item: int(item[0][1:])
+            key=lambda item: item[0].casefold()
         )
     )
+
+    for doc_id in positional_index[word]:
+        positional_index[word][doc_id].sort()
     for doc_id in positional_index[word]:
         positional_index[word][doc_id].sort()
 # Prepare formatted data

@@ -50,9 +50,9 @@ try:
     )
 
     idf_dict = {
-        word: math.log10(N / df)
-        for word, df in df_dict.items()
-    }
+    word: math.log10(N / df)
+    for word, df in df_dict.items()
+    } if N > 0 else {}
 #tfidf
     tfidf_matrix = {}
 
@@ -205,11 +205,9 @@ try:
         ]
 
         return sorted(
-            ranked,
-            key=lambda item: item[1],
-            reverse=True
-        )
-
+    ranked,
+    key=lambda item: (-item[1], item[0].casefold())
+)
 
 #DISPLAY AND COLLECT RESULTS
 

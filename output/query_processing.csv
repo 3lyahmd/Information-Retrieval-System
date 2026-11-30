@@ -1,0 +1,24 @@
+﻿Query Type,Query,Document,Cosine Similarity,Positions
+Term Search,machine,d1,0.707107,
+Term Search,machine,d5,0.286401,
+Term Search,machine,d10,0.217211,
+Term Search,machine,d2,0.202713,
+Term Search,machine,d7,0.193041,
+Phrase Search,machine learning,article,0.383333,1
+Phrase Search,machine learning,document_A,0.383333,1
+Phrase Search,machine learning,Research,0.203190,1
+Term Search,machine,article,0.271057,
+Term Search,machine,document_A,0.271057,
+Term Search,machine,Research,0.143677,
+Term Search,machine,article,0.271057,
+Term Search,machine,document_A,0.271057,
+Term Search,machine,Research,0.143677,
+Phrase Search,machine learning,article,0.383333,1
+Phrase Search,machine learning,document_A,0.383333,1
+Phrase Search,machine learning,Research,0.203190,1
+Boolean Search,machine learning and data science,article,1.000000,
+Term Search,machine,d1,0.707107,
+Term Search,machine,d5,0.286401,
+Term Search,machine,d10,0.217211,
+Term Search,machine,d2,0.202713,
+Term Search,machine,d7,0.193041,

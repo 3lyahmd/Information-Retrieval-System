@@ -6,9 +6,10 @@ import os
 import sys
 import subprocess
 from pathlib import Path
+import threading
 
 from logic.functions import get_paths
-
+from logic.query_processing import QueryProcessor
 
 # ==========================================
 # 1. PROJECT PATHS
@@ -19,7 +20,13 @@ base_dir, dataset_path, output_path = get_paths()
 BASE_DIR = Path(base_dir)
 OUTPUT_DIR = Path(output_path)
 DATASET_DIR = Path(dataset_path)
+# ==========================================
+# QUERY PROCESSING ENGINE
+# ==========================================
 
+query_processor = None
+query_loading = False
+query_error = None
 
 
 def prepare_dataset_and_cache():
@@ -1206,6 +1213,807 @@ def show_boolean_search():
     )
 
 
+
+# ==========================================
+# LIVE SEARCH RESULTS PAGE
+# ==========================================
+
+def show_live_results_page(headers, rows, query_text):
+
+    clear_page()
+
+    header_title.config(text="Search Results")
+
+    create_page_title(
+        "Search Results",
+        f"Results for: {query_text}"
+    )
+
+    # Back Button
+    tk.Button(
+        content,
+        text="← Back to Search",
+        command=show_live_query_search,
+        bg="#1B2B49",
+        fg=TEXT_COLOR,
+        activebackground="#263F65",
+        relief="flat",
+        font=("Arial", 11, "bold"),
+        padx=20,
+        pady=10,
+        cursor="hand2"
+    ).pack(anchor="w", pady=(0, 15))
+
+    # Results Container
+    result_frame = tk.Frame(
+        content,
+        bg=WHITE
+    )
+    result_frame.pack(
+        fill="both",
+        expand=True
+    )
+
+    if not rows:
+
+        tk.Label(
+            result_frame,
+            text="No matching documents found.",
+            font=("Arial", 16, "bold"),
+            bg=WHITE,
+            fg="#FF7B8B"
+        ).pack(expand=True)
+
+        return
+
+    # Table Style
+    style.configure(
+        "Results.Treeview",
+        background=WHITE,
+        foreground=TEXT_COLOR,
+        fieldbackground=WHITE,
+        rowheight=45,
+        font=("Arial", 13)
+    )
+
+    style.configure(
+        "Results.Treeview.Heading",
+        background="#1B2B49",
+        foreground=ACCENT_COLOR,
+        font=("Arial", 13, "bold"),
+        padding=15
+    )
+
+    tree_frame = tk.Frame(
+        result_frame,
+        bg=WHITE
+    )
+    tree_frame.pack(
+        fill="both",
+        expand=True,
+        padx=15,
+        pady=15
+    )
+
+    tree = ttk.Treeview(
+        tree_frame,
+        columns=headers,
+        show="headings",
+        style="Results.Treeview"
+    )
+
+    for column in headers:
+
+        tree.heading(
+            column,
+            text=column
+        )
+
+        tree.column(
+            column,
+            width=300,
+            minwidth=150,
+            anchor="center",
+            stretch=True
+        )
+
+    vertical_scroll = ttk.Scrollbar(
+        tree_frame,
+        orient="vertical",
+        command=tree.yview
+    )
+
+    horizontal_scroll = ttk.Scrollbar(
+        tree_frame,
+        orient="horizontal",
+        command=tree.xview
+    )
+
+    tree.configure(
+        yscrollcommand=vertical_scroll.set,
+        xscrollcommand=horizontal_scroll.set
+    )
+
+    tree.grid(row=0, column=0, sticky="nsew")
+    vertical_scroll.grid(row=0, column=1, sticky="ns")
+    horizontal_scroll.grid(row=1, column=0, sticky="ew")
+
+    tree_frame.rowconfigure(0, weight=1)
+    tree_frame.columnconfigure(0, weight=1)
+
+    for row in rows:
+
+        tree.insert(
+            "",
+            "end",
+            values=row
+        )
+
+# ==========================================
+# LIVE QUERY SEARCH PAGE
+# ==========================================
+
+
+# ==========================================
+# LIVE QUERY SEARCH PAGE
+# ==========================================
+
+def show_live_query_search():
+
+    global query_processor, query_loading, query_error
+
+    clear_page()
+    page_id = content
+
+    header_title.config(text="Live Query Search")
+
+    create_page_title(
+        "Live Query Processing",
+        "Search your dataset using Term, Phrase and Boolean queries."
+    )
+
+    # SEARCH PANEL
+    search_frame = tk.Frame(
+        content,
+        bg=WHITE,
+        padx=20,
+        pady=20
+    )
+    search_frame.pack(fill="x", pady=(0, 20))
+
+    tk.Label(
+        search_frame,
+        text="Search Type:",
+        font=("Arial", 11, "bold"),
+        bg=WHITE,
+        fg=TEXT_COLOR
+    ).pack(anchor="w", pady=(0, 8))
+
+    search_type = ttk.Combobox(
+        search_frame,
+        values=["Term Search", "Phrase Search", "Boolean Search"],
+        state="readonly",
+        font=("Arial", 11)
+    )
+    search_type.current(0)
+    search_type.pack(fill="x", pady=(0, 15), ipady=5)
+
+    tk.Label(
+        search_frame,
+        text="Enter Your Query:",
+        font=("Arial", 11, "bold"),
+        bg=WHITE,
+        fg=TEXT_COLOR
+    ).pack(anchor="w", pady=(0, 8))
+
+    query_entry = ttk.Entry(
+        search_frame,
+        font=("Arial", 12)
+    )
+    query_entry.pack(fill="x", pady=(0, 10), ipady=7)
+
+    example_label = tk.Label(
+        search_frame,
+        text="Example: machine",
+        font=("Arial", 10),
+        bg=WHITE,
+        fg=MUTED_COLOR
+    )
+    example_label.pack(anchor="w")
+
+    def update_example(event=None):
+
+        examples = {
+            "Term Search": "Example: machine",
+            "Phrase Search": "Example: machine learning",
+            "Boolean Search": "Example: machine learning AND data science"
+        }
+
+        example_label.config(
+            text=examples.get(search_type.get(), "")
+        )
+
+    search_type.bind(
+        "<<ComboboxSelected>>",
+        update_example
+    )
+
+    # STATUS
+    status_label = tk.Label(
+        content,
+        text="",
+        font=("Arial", 10, "bold"),
+        bg=BG_COLOR,
+        fg=MUTED_COLOR
+    )
+    status_label.pack(anchor="w", pady=(0, 10))
+
+    # RESULTS FRAME
+    result_frame = tk.Frame(
+        content,
+        bg=WHITE
+    )
+    result_frame.pack(
+        fill="both",
+        expand=True
+    )
+
+    # SEARCH BUTTON
+    search_button = tk.Button(
+        search_frame,
+        text="Run Search",
+        bg=ACCENT_COLOR,
+        fg="#061321",
+        activebackground="#00B7C2",
+        relief="flat",
+        font=("Arial", 10, "bold"),
+        padx=25,
+        pady=9,
+        cursor="hand2"
+    )
+    search_button.pack(
+        anchor="w",
+        pady=(15, 0)
+    )
+
+    # ======================================
+    # DISPLAY RESULTS - WITHOUT TABLE SEARCH
+    # ======================================
+
+
+    # ======================================
+    # DISPLAY RESULTS - LARGE TABLE
+    # ======================================
+
+    def display_results(headers, rows):
+
+        for widget in result_frame.winfo_children():
+            widget.destroy()
+
+        if not rows:
+
+            tk.Label(
+                result_frame,
+                text="No matching documents found.",
+                font=("Arial", 16, "bold"),
+                bg=WHITE,
+                fg="#FF7B8B"
+            ).pack(expand=True)
+
+            return
+
+        result_frame.pack_propagate(False)
+
+        tree_frame = tk.Frame(
+            result_frame,
+            bg=WHITE
+        )
+        tree_frame.pack(
+            fill="both",
+            expand=True,
+            padx=15,
+            pady=15
+        )
+
+        tree = ttk.Treeview(
+            tree_frame,
+            columns=headers,
+            show="headings"
+        )
+
+        # Larger font and row height
+        style.configure(
+            "Live.Treeview",
+            background=WHITE,
+            foreground=TEXT_COLOR,
+            rowheight=48,
+            fieldbackground=WHITE,
+            font=("Arial", 13)
+        )
+
+        style.configure(
+            "Live.Treeview.Heading",
+            background="#1B2B49",
+            foreground=ACCENT_COLOR,
+            font=("Arial", 13, "bold"),
+            padding=15
+        )
+
+        tree.configure(style="Live.Treeview")
+
+        # Column widths
+        for column in headers:
+
+            tree.heading(
+                column,
+                text=column
+            )
+
+            if column == "Document":
+                width = 250
+            elif column == "Cosine Similarity":
+                width = 350
+            else:
+                width = 450
+
+            tree.column(
+                column,
+                width=width,
+                minwidth=150,
+                anchor="center",
+                stretch=True
+            )
+
+        vertical_scroll = ttk.Scrollbar(
+            tree_frame,
+            orient="vertical",
+            command=tree.yview
+        )
+
+        horizontal_scroll = ttk.Scrollbar(
+            tree_frame,
+            orient="horizontal",
+            command=tree.xview
+        )
+
+        tree.configure(
+            yscrollcommand=vertical_scroll.set,
+            xscrollcommand=horizontal_scroll.set
+        )
+
+        tree.grid(
+            row=0,
+            column=0,
+            sticky="nsew"
+        )
+
+        vertical_scroll.grid(
+            row=0,
+            column=1,
+            sticky="ns"
+        )
+
+        horizontal_scroll.grid(
+            row=1,
+            column=0,
+            sticky="ew"
+        )
+
+        tree_frame.rowconfigure(0, weight=1)
+        tree_frame.columnconfigure(0, weight=1)
+
+        for row in rows:
+
+            tree.insert(
+                "",
+                "end",
+                values=row
+            )
+        
+
+    # ======================================
+    # SAVE RESULTS
+    # ======================================
+
+    def save_query_results(query_type, query, rows):
+
+        csv_file = OUTPUT_DIR / "query_processing.csv"
+
+        OUTPUT_DIR.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        file_exists = (
+            csv_file.exists()
+            and csv_file.stat().st_size > 0
+        )
+
+        with open(
+            csv_file,
+            "a",
+            newline="",
+            encoding="utf-8-sig"
+        ) as file:
+
+            writer = csv.writer(file)
+
+            if not file_exists:
+
+                writer.writerow([
+                    "Query Type",
+                    "Query",
+                    "Document",
+                    "Cosine Similarity",
+                    "Positions"
+                ])
+
+            for row in rows:
+
+                writer.writerow([
+                    query_type,
+                    query,
+                    row[0],
+                    row[1],
+                    row[2]
+                ])
+
+    # ======================================
+    # FINISH SEARCH
+    # ======================================
+
+    def finish_search(method, query_text, rows):
+
+        search_button.config(
+            state="normal"
+        )
+
+        if rows is None:
+
+            status_label.config(
+                text="Invalid Boolean Query.",
+                fg="#FF7B8B"
+            )
+
+            messagebox.showwarning(
+                "Invalid Boolean Query",
+                "Use AND or AND NOT between the query groups."
+            )
+
+            return
+
+        headers = [
+            "Document",
+            "Cosine Similarity",
+            "Positions"
+        ]
+
+        show_live_results_page(
+                headers,
+                rows,
+                query_text
+)
+
+        if rows:
+
+            save_query_results(
+                method,
+                query_text,
+                rows
+            )
+
+            status_label.config(
+                text=f"Found {len(rows)} matching documents.",
+                fg=ACCENT_COLOR
+            )
+
+        else:
+
+            status_label.config(
+                text="No matching documents found.",
+                fg="#FF7B8B"
+            )
+
+    # ======================================
+    # SEARCH ERROR
+    # ======================================
+
+    def finish_error(error_message):
+
+        search_button.config(
+            state="normal"
+        )
+
+        status_label.config(
+            text="An error occurred during search.",
+            fg="#FF7B8B"
+        )
+
+        messagebox.showerror(
+            "Search Error",
+            error_message
+        )
+
+    # ======================================
+    # SEARCH EXECUTION
+    # ======================================
+
+    def run_search():
+
+        if query_processor is None:
+
+            messagebox.showwarning(
+                "Please Wait",
+                "The search engine is still loading."
+            )
+
+            return
+
+        query = query_entry.get().strip().lower()
+
+        if not query:
+
+            messagebox.showwarning(
+                "Empty Query",
+                "Enter a search query."
+            )
+
+            return
+
+        selected = search_type.get()
+
+        if selected == "Term Search" and len(query.split()) != 1:
+
+            messagebox.showwarning(
+                "Invalid Term",
+                "Term Search accepts only one word."
+            )
+
+            return
+
+        if selected == "Phrase Search" and len(query.split()) < 2:
+
+            messagebox.showwarning(
+                "Invalid Phrase",
+                "Enter at least two words."
+            )
+
+            return
+
+        status_label.config(
+            text="Searching...",
+            fg=MUTED_COLOR
+        )
+
+        search_button.config(
+            state="disabled"
+        )
+
+        def search_worker():
+
+            try:
+
+                if selected == "Term Search":
+
+                    matches = query_processor.term_search(query)
+
+                    ranked = query_processor.rank_results(
+                        matches,
+                        query
+                    )
+
+                    rows = [
+                        [doc, f"{score:.6f}", ""]
+                        for doc, score in ranked
+                    ]
+
+                elif selected == "Phrase Search":
+
+                    matches = query_processor.phrase_search(query)
+
+                    ranked = query_processor.rank_results(
+                        list(matches.keys()),
+                        query
+                    )
+
+                    rows = [
+                        [
+                            doc,
+                            f"{score:.6f}",
+                            " ".join(map(str, matches[doc]))
+                        ]
+                        for doc, score in ranked
+                    ]
+
+                else:
+
+                    matches, ranking_query = (
+                        query_processor.boolean_search(query)
+                    )
+
+                    if not ranking_query:
+
+                        rows = None
+
+                    else:
+
+                        ranked = query_processor.rank_results(
+                            matches,
+                            ranking_query
+                        )
+
+                        rows = [
+                            [doc, f"{score:.6f}", ""]
+                            for doc, score in ranked
+                        ]
+
+                root.after(
+                    0,
+                    lambda result=rows: finish_search(
+                        selected,
+                        query,
+                        result
+                    )
+                )
+
+            except Exception as error:
+
+                error_text = str(error)
+
+                root.after(
+                    0,
+                    lambda message=error_text: finish_error(message)
+                )
+
+        threading.Thread(
+            target=search_worker,
+            daemon=True
+        ).start()
+
+    search_button.config(
+        command=run_search
+    )
+
+    query_entry.bind(
+        "<Return>",
+        lambda event: run_search()
+    )
+
+    # ======================================
+    # LOAD QUERY PROCESSOR
+    # ======================================
+
+    def load_processor():
+
+        global query_processor, query_loading, query_error
+
+        if query_processor is not None:
+
+            status_label.config(
+                text="Search engine ready!",
+                fg=ACCENT_COLOR
+            )
+
+            return
+
+        if query_loading:
+            return
+
+        query_loading = True
+        query_error = None
+
+        search_button.config(
+            state="disabled"
+        )
+
+        status_label.config(
+            text="Loading PySpark search engine...",
+            fg=MUTED_COLOR
+        )
+
+        def loading_worker():
+
+            global query_processor, query_loading, query_error
+
+            print("DEBUG: Worker started", flush=True)
+
+            try:
+
+                print(
+                    "DEBUG: Creating QueryProcessor...",
+                    flush=True
+                )
+
+                processor = QueryProcessor(
+                    selected_dataset=str(DATASET_DIR)
+                )
+
+                query_processor = processor
+                query_error = None
+
+                print(
+                    "DEBUG: QueryProcessor created successfully",
+                    flush=True
+                )
+
+            except Exception as error:
+
+                query_error = str(error)
+
+                print(
+                    f"DEBUG ERROR: {error}",
+                    flush=True
+                )
+
+            finally:
+
+                query_loading = False
+
+                print(
+                    "DEBUG: Worker finished",
+                    flush=True
+                )
+
+        threading.Thread(
+            target=loading_worker,
+            daemon=True
+        ).start()
+
+
+        def check_loading():
+
+            # Stop if the Live Query Search page was closed
+            if not content.winfo_exists():
+                return
+
+            # Stop if this page's status label was destroyed
+            if not status_label.winfo_exists():
+                return
+
+            if query_loading:
+
+                root.after(300, check_loading)
+                return
+
+            if query_error:
+
+                status_label.config(
+                    text="Could not load search engine.",
+                    fg="#FF7B8B"
+                )
+
+                search_button.config(
+                    state="disabled"
+                )
+
+                messagebox.showerror(
+                    "Query Processing Error",
+                    query_error
+                )
+
+                return
+
+            if query_processor is not None:
+
+                status_label.config(
+                    text=(
+                        f"Search engine ready! "
+                        f"{len(query_processor.documents)} documents loaded."
+                    ),
+                    fg=ACCENT_COLOR
+                )
+
+                search_button.config(
+                    state="normal"
+                )
+
+        root.after(
+            300,
+            check_loading
+        )
+
+    load_processor()
+
 # ==========================================
 # 23. SIDEBAR BUTTONS
 # ==========================================
@@ -1292,7 +2100,10 @@ create_sidebar_button(
     "Boolean Search",
     show_boolean_search
 )
-
+create_sidebar_button(
+    "Live Query Search",
+    show_live_query_search
+)
 
 # ==========================================
 # 25. START APPLICATION

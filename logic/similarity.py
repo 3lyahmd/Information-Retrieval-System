@@ -103,7 +103,9 @@ def calculate_similarity(query):
 
         scores.append((doc_id, similarity))
 
-    scores.sort(key=lambda x: x[1], reverse=True)
+    scores.sort(
+    key=lambda x: (-x[1], x[0].casefold())
+)
 
     return scores
 # Testing
