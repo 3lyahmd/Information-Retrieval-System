@@ -427,6 +427,8 @@ if __name__ == "__main__":
                 print("Invalid choice.")
                 continue
 
+        
+        # Save Query Processing Results
         csv_file = os.path.join(
             output_path,
             "query_processing.csv"
@@ -444,14 +446,42 @@ if __name__ == "__main__":
             writer.writerow([
                 "Query Type",
                 "Query",
-                "Document",
+                "Matched Document",
                 "Cosine Similarity",
                 "Positions"
             ])
 
-            writer.writerows(all_results)
+            current_query = None
+
+            for row in all_results:
+
+                query_type, query, doc_id, score, positions = row
+
+                # Start a new query group
+                if (query_type, query) != current_query:
+
+                    writer.writerow([
+                        query_type,
+                        query,
+                        doc_id,
+                        f"{score:.4f}",
+                        f'="{positions}"' if positions else ""
+                    ])
+
+                    current_query = (query_type, query)
+
+                else:
+
+                    writer.writerow([
+                        "",
+                        "",
+                        doc_id,
+                        f"{score:.4f}",
+                        f'="{positions}"' if positions else ""
+                    ])
 
         print(f"\nResults saved to: {csv_file}")
+
 
     finally:
 

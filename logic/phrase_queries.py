@@ -94,7 +94,11 @@ def phrase_search(phrase):
             results[doc_id] = matching_positions
 
     return results
-# Testing
+
+# ==========================================
+# TESTING AND PRINT PHRASE QUERY RESULTS
+# ==========================================
+
 queries = [
     "machine learning",
     "data science"
@@ -104,34 +108,98 @@ all_results = []
 
 for query in queries:
 
-    print(f"\n========== PHRASE QUERY: {query} ==========\n")
+    print(f'\n========== PHRASE QUERY: "{query}" ==========\n')
 
     results = phrase_search(query)
 
     if not results:
         print("No matching documents found.")
+        continue
+
+    print(
+        f"{'Matched Document':<22}"
+        f"{'Starting Positions':<25}"
+        f"{'Phrase Token Ranges'}"
+    )
+
+    print("-" * 65)
 
     for doc_id in sorted(results, key=lambda x: x.casefold()):
 
         positions = sorted(results[doc_id])
 
-        print(f"{doc_id}: {positions}")
+        # Calculate phrase token ranges
+        phrase_length = len(query.split())
+
+        starting_positions = ", ".join(
+            map(str, positions)
+        )
+
+        token_ranges = ", ".join(
+            f"{position}-{position + phrase_length - 1}"
+            for position in positions
+        )
+
+        print(
+            f"{doc_id:<22}"
+            f"{starting_positions:<25}"
+            f"{token_ranges}"
+        )
 
         all_results.append([
             query,
             doc_id,
-            " ".join(map(str, positions))
+            starting_positions,
+            token_ranges
         ])
+
+
 # Saving to CSV
 csv_file = os.path.join(output_path, "phrase_queries.csv")
 
-with open(csv_file, "w", newline="", encoding="utf-8-sig") as file:
+with open(
+    csv_file,
+    "w",
+    newline="",
+    encoding="utf-8-sig"
+) as file:
 
     writer = csv.writer(file)
 
-    writer.writerow(["Phrase", "Document", "Positions"])
+    # Same table structure as Terminal
+    writer.writerow([
+        "PHRASE QUERY",
+        "Matched Document",
+        "Starting Positions",
+        "Phrase Token Ranges"
+    ])
 
-    writer.writerows(all_results)
+    current_query = None
+
+    for row in all_results:
+
+        query, doc_id, positions, token_ranges = row
+
+        # Add query name only on the first row of each group
+        if query != current_query:
+
+            writer.writerow([
+                query,
+                doc_id,
+                positions,
+                f'="{token_ranges}"'
+            ])
+
+            current_query = query
+
+        else:
+
+            writer.writerow([
+                "",
+                doc_id,
+                positions,
+                f'="{token_ranges}"'
+            ])
 
 print(f"\nPhrase Query Results saved to: {csv_file}")
 

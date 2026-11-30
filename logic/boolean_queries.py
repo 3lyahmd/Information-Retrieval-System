@@ -19,16 +19,15 @@ spark = create_spark_session(
     "IR Project - Boolean Queries"
 )
 
-try:
-    documents = read_documents(dataset_path)
-    documents_dict = {
+documents = read_documents(dataset_path)
+documents_dict = {
         doc_id: content.lower().split()
         for doc_id, content in documents
     }
 
-    documents_rdd = spark.sparkContext.parallelize(documents)
+documents_rdd = spark.sparkContext.parallelize(documents)
 #tf
-    tf_rdd = documents_rdd.flatMap(
+tf_rdd = documents_rdd.flatMap(
         lambda doc: [
             ((word, doc[0]), 1)
             for word in doc[1].lower().split()
@@ -37,26 +36,26 @@ try:
         lambda a, b: a + b
     )
 #df
-    df_rdd = tf_rdd.map(
+df_rdd = tf_rdd.map(
         lambda item: (item[0][0], 1)
     ).reduceByKey(
         lambda a, b: a + b
     )
 
-    N = len(documents)
+N = len(documents)
 #idf
-    df_dict = dict(
+df_dict = dict(
         df_rdd.collect()
     )
 
-    idf_dict = {
+idf_dict = {
     word: math.log10(N / df)
     for word, df in df_dict.items()
     } if N > 0 else {}
 #tfidf
-    tfidf_matrix = {}
+tfidf_matrix = {}
 
-    for (word, doc_id), tf in tf_rdd.collect():
+for (word, doc_id), tf in tf_rdd.collect():
 
         weighted_tf = 1 + math.log10(tf)
 
@@ -70,9 +69,9 @@ try:
         tfidf_matrix[doc_id][word] = tfidf
 
     #NORMALIZATION
-    normalized_docs = {}
+normalized_docs = {}
 
-    for doc_id, weights in tfidf_matrix.items():
+for doc_id, weights in tfidf_matrix.items():
 
         vector_length = math.sqrt(
             sum(
@@ -93,7 +92,7 @@ try:
             }
     #COSINE SIMILARITY
 
-    def calculate_similarity(query):
+def calculate_similarity(query):
 
         query_terms = query.lower().split()
 
@@ -145,7 +144,7 @@ try:
 
         return scores
     #BOOLEAN QUERY FUNCTION
-    def contains_all_terms(doc_id, terms):
+def contains_all_terms(doc_id, terms):
 
         words = documents_dict[doc_id]
 
@@ -155,9 +154,9 @@ try:
         )
 #BOOLEAN QUERY 1
 
-    query1_results = []
+query1_results = []
 
-    for doc_id in documents_dict:
+for doc_id in documents_dict:
 
         if (
             contains_all_terms(
@@ -174,9 +173,9 @@ try:
             query1_results.append(doc_id)
 #BOOLEAN QUERY 2
 
-    query2_results = []
+query2_results = []
 
-    for doc_id in documents_dict:
+for doc_id in documents_dict:
 
         has_machine_learning = contains_all_terms(
             doc_id,
@@ -195,7 +194,7 @@ try:
 
             query2_results.append(doc_id)
     #RANKING RESULTS
-    def rank_results(results, query):
+def rank_results(results, query):
 
         scores = calculate_similarity(query)
 
@@ -209,89 +208,88 @@ try:
     key=lambda item: (-item[1], item[0].casefold())
 )
 
-#DISPLAY AND COLLECT RESULTS
 
-    all_results = []
+# ==========================================
+# DISPLAY AND COLLECT RESULTS
+# ==========================================
 
+print("\n========== BOOLEAN QUERY RESULTS ==========\n")
 
-    # Query 1
+# Query 1: Boolean AND
 
-    print("\n========== BOOLEAN QUERY 1 ==========")
+query1_label = "machine learning AND data science"
 
-    print(
-        "Query: machine learning AND data science\n"
-    )
+print('Boolean AND: "machine learning AND data science"')
 
-    ranked_query1 = rank_results(
+query1_expected = [
+    doc_id
+    for doc_id, score in rank_results(
         query1_results,
         "machine learning data science"
     )
+]
 
-    for doc_id, score in ranked_query1:
-
-        print(
-            f"{doc_id}: Similarity = {score:.4f}"
-        )
-
-        all_results.append([
-            "machine learning AND data science",
-            doc_id,
-            round(score, 6)
-        ])
+print(
+    "Expected intersection: "
+    + ", ".join(query1_expected)
+)
 
 
-    # Query 2
+# Query 2: Boolean AND NOT
 
-    print("\n========== BOOLEAN QUERY 2 ==========")
+query2_label = "machine learning AND NOT data science"
 
-    print(
-        "Query: machine learning AND NOT data science\n"
-    )
+print(
+    '\nBoolean AND NOT: '
+    '"machine learning AND NOT data science"'
+)
 
-    ranked_query2 = rank_results(
-        query2_results,
-        "machine learning"
-    )
+query2_expected = sorted(
+    query2_results,
+    key=lambda x: int(x[1:])
+)
 
-    for doc_id, score in ranked_query2:
-
-        print(
-            f"{doc_id}: Similarity = {score:.4f}"
-        )
-
-        all_results.append([
-            "machine learning AND NOT data science",
-            doc_id,
-            round(score, 6)
-        ])
-    #SAVING RESULTS TO CSV
-    csv_file = os.path.join(
-        output_path,
-        "boolean_queries.csv"
-    )
-
-    with open(
-        csv_file,
-        "w",
-        newline="",
-        encoding="utf-8-sig"
-    ) as file:
-
-        writer = csv.writer(file)
-
-        writer.writerow([
-            "Query",
-            "Document",
-            "Cosine Similarity"
-        ])
-
-        writer.writerows(all_results)
+print(
+    "Expected result (documents containing the first "
+    "phrase but not the second): "
+    + ", ".join(query2_expected)
+)
 
 
-    print(
-        f"\nBoolean Query Results saved to: {csv_file}"
-    )
+# ==========================================
+# SAVE RESULTS TO CSV
+# ==========================================
 
-finally:
+csv_file = os.path.join(
+    output_path,
+    "boolean_queries.csv"
+)
 
-    spark.stop()
+with open(
+    csv_file,
+    "w",
+    newline="",
+    encoding="utf-8-sig"
+) as file:
+
+    writer = csv.writer(file)
+
+    writer.writerow([
+        "Query",
+        "Expected Result"
+    ])
+
+    writer.writerow([
+        query1_label,
+        ", ".join(query1_expected)
+    ])
+
+    writer.writerow([
+        query2_label,
+        ", ".join(query2_expected)
+    ])
+
+
+print(f"\nBoolean queries saved to: {csv_file}")
+
+spark.stop()

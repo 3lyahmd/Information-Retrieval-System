@@ -1,7 +1,14 @@
 import os
 import sys
 from pyspark.sql import SparkSession
+import re
 
+
+def natural_sort_key(filename):
+    return [
+        int(part) if part.isdigit() else part.casefold()
+        for part in re.split(r'(\d+)', filename)
+    ]
 
 def get_paths(dataset_path=None):
 
@@ -50,8 +57,7 @@ def read_documents(dataset_path):
 
     documents = []
 
-    for filename in sorted(os.listdir(dataset_path), key=str.casefold):
-
+    for filename in sorted(os.listdir(dataset_path), key=natural_sort_key):
         if filename.lower().endswith(".txt"):
 
             file_path = os.path.join(dataset_path, filename)

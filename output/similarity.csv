@@ -1,21 +1,48 @@
-﻿Query,Document,Cosine Similarity
-machine learning,d1,1.0
-machine learning,d5,0.38089
-machine learning,d10,0.307183
-machine learning,d2,0.28668
-machine learning,d7,0.273001
-machine learning,d3,0.0
-machine learning,d4,0.0
-machine learning,d6,0.0
-machine learning,d8,0.0
-machine learning,d9,0.0
-data science,d5,0.351251
-data science,d3,0.326724
-data science,d8,0.271455
-data science,d6,0.033137
-data science,d2,0.029629
-data science,d9,0.029269
-data science,d10,0.024402
-data science,d1,0.0
-data science,d4,0.0
-data science,d7,0.0
+﻿Similarity Results,Value,Query TF-IDF,Normalized Query Weight
+"SIMILARITY FOR PHRASE QUERY: ""machine learning""",,,
+Query Vector Length = 0.425721,,,
+Query Term,Weighted TF,Query TF-IDF,Normalized Query Weight
+machine,1.0000,0.3010,0.7071
+learning,1.0000,0.3010,0.7071
+,,,
+Matched Document,Similarity,,
+d1,1.0000,,
+d5,0.3809,,
+d10,0.3072,,
+d2,0.2867,,
+d7,0.2730,,
+Ranking (highest similarity first): d1 > d5 > d10 > d2 > d7,,,
+"SIMILARITY FOR PHRASE QUERY: ""data science""",,,
+Query Vector Length = 0.545341,,,
+Query Term,Weighted TF,Query TF-IDF,Normalized Query Weight
+data,1.0000,0.1549,0.2840
+science,1.0000,0.5229,0.9588
+,,,
+Matched Document,Similarity,,
+d5,0.3513,,
+d3,0.3267,,
+d8,0.2715,,
+Ranking (highest similarity first): d5 > d3 > d8,,,
+"SIMILARITY FOR BOOLEAN AND QUERY: ""machine learning AND data science""",,,
+Query Vector Length = 0.691834,,,
+Query Term,Weighted TF,Query TF-IDF,Normalized Query Weight
+machine,1.0000,0.3010,0.4351
+learning,1.0000,0.3010,0.4351
+data,1.0000,0.1549,0.2239
+science,1.0000,0.5229,0.7558
+,,,
+Matched Document,Similarity,,
+d5,0.5113,,
+Ranking (highest similarity first): d5,,,
+"SIMILARITY FOR BOOLEAN AND NOT QUERY: ""machine learning AND NOT data science""",,,
+Query Vector Length = 0.425721,,,
+Query Term,Weighted TF,Query TF-IDF,Normalized Query Weight
+machine,1.0000,0.3010,0.7071
+learning,1.0000,0.3010,0.7071
+,,,
+Matched Document,Similarity,,
+d1,1.0000,,
+d10,0.3072,,
+d2,0.2867,,
+d7,0.2730,,
+Ranking (highest similarity first): d1 > d10 > d2 > d7,,,

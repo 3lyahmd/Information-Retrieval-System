@@ -828,6 +828,10 @@ def show_positional_index():
 # 16. TF MATRIX PAGE
 # ==========================================
 
+# ==========================================
+# 16. TF MATRIX PAGE
+# ==========================================
+
 def show_tf_matrix():
 
     clear_page()
@@ -854,39 +858,24 @@ def show_tf_matrix():
 
         return
 
-    # Convert Long Format to Matrix
+    if not rows:
 
-    terms = sorted(set(row[0] for row in rows))
+        tk.Label(
+            content,
+            text="No data available in TF Matrix.",
+            bg=BG_COLOR,
+            fg=MUTED_COLOR
+        ).pack(pady=30)
 
-    documents = sorted(set(row[1] for row in rows))
+        return
 
-    matrix_headers = ["Term"] + documents
-
-    matrix_rows = []
-
-    for term in terms:
-
-        term_values = [term]
-
-        for document in documents:
-
-            value = "0"
-
-            for row in rows:
-
-                if row[0] == term and row[1] == document:
-
-                    value = row[2]
-                    break
-
-            term_values.append(value)
-
-        matrix_rows.append(term_values)
+    # CSV is already saved as a Wide Matrix.
+    # Use its headers and rows directly.
 
     display_table(
         content,
-        matrix_headers,
-        matrix_rows
+        headers,
+        rows
     )
 
 
